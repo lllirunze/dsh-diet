@@ -1,0 +1,8 @@
+# dsh-diet bundle patch
+#
+# The Host half owns the local JSON store and the authenticated /api/diet
+# route. The browser half is declared in package.json's `dsh.client` section
+# and registers the sidebar entry plus the main "diet" panel.
+- insert:
+    - id: diet
+      name: dsh-diet

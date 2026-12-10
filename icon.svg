@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="DSH Diet">
+  <g transform="matrix(0.5625 0 0 0.5625 -4.5 -3.375)">
+    <rect x="14" y="23" width="52" height="45" rx="12" stroke="#36865D" stroke-width="3" fill="none"/>
+    <path d="M29 40 A12 12 0 0 1 51 40" fill="none" stroke="#36865D" stroke-width="3" stroke-linecap="round"/>
+    <path d="M40 40 L46 33" stroke="#36865D" stroke-width="3" stroke-linecap="round"/>
+    <path d="M40 23 C26 21 25 11 24 8 C37 8 43 13 40 23 M40 23 C41 12 48 8 58 9 C56 19 49 23 40 23" fill="#56A879"/>
+  </g>
+</svg>

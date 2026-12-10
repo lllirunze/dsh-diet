@@ -1,0 +1,448 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+
+import { addDays, daysInMonth, isValidDateKey, todayKey } from '../shared/date.js'
+import {
+  DataIssue,
+  addCheckin,
+  deleteWeight,
+  isValidWeightValue,
+  parseCheckins,
+  parseSettings,
+  parseWeights,
+  removeCheckin,
+  upsertWeight,
+} from '../shared/store.js'
+import { DietStore, apply, createFetchHandler } from '../index.js'
+
+/* ------------------------------------------------------------- date keys */
+
+test('date keys are real local calendar days', () => {
+  assert.equal(isValidDateKey('2024-02-29'), true, 'leap day')
+  assert.equal(isValidDateKey('2026-02-29'), false, 'non-leap day')
+  assert.equal(isValidDateKey('2026-04-31'), false, 'April has 30 days')
+  assert.equal(isValidDateKey('2026-13-01'), false)
+  assert.equal(isValidDateKey('2026-00-10'), false)
+  assert.equal(isValidDateKey('2026-1-1'), false, 'must be padded')
+  assert.equal(isValidDateKey('2026-12-10T00:00:00Z'), false, 'no timestamps')
+  assert.equal(isValidDateKey(20260101), false)
+
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01')
+  assert.equal(addDays('2024-02-28', 1), '2024-02-29')
+  assert.equal(addDays('2025-02-28', 1), '2025-03-01')
+  assert.equal(addDays('2026-03-01', -1), '2026-02-28')
+  assert.equal(daysInMonth(2024, 2), 29)
+  assert.equal(daysInMonth(2026, 2), 28)
+  assert.equal(daysInMonth(2026, 12), 31)
+
+  assert.match(todayKey(), /^\d{4}-\d{2}-\d{2}$/)
+})
+
+/* ---------------------------------------------------------------- weight */
+
+test('weight validation accepts one-decimal positive values only', () => {
+  for (const value of [0.1, 1, 77.2, 999.9]) assert.equal(isValidWeightValue(value), true, String(value))
+  for (const value of [0, -1, 77.25, 77.2000001, Number.NaN, Infinity, '77.2', null, undefined]) {
+    assert.equal(isValidWeightValue(value), false, String(value))
+  }
+})
+
+/* -------------------------------------------------------------- settings */
+
+test('settings default the plan name and refuse a newer schema', () => {
+  assert.deepEqual(parseSettings({ schemaVersion: 1, planName: '健康打卡' }).value, {
+    schemaVersion: 1,
+    planName: '健康打卡',
+  })
+  assert.deepEqual(parseSettings({ schemaVersion: 1 }).warnings, [{ code: 'missing-plan-name' }])
+  assert.throws(
+    () => parseSettings({ schemaVersion: 2 }),
+    (error) => error instanceof DataIssue && error.code === 'unsupported',
+  )
+  assert.throws(
+    () => parseSettings([]),
+    (error) => error instanceof DataIssue && error.code === 'invalid',
+  )
+})
+
+/* -------------------------------------------------------------- checkins */
+
+test('legacy check-in objects migrate without losing valid dates', () => {
+  const parsed = parseCheckins([
+    { date: '2026-12-08', createdAt: '2026-12-08T12:00:00Z' },
+    '2026-12-10',
+    { date: '2026-12-09' },
+    { date: '2026-12-08' },
+    { date: '2026-02-30' },
+    { nope: true },
+  ])
+  assert.equal(parsed.migrated, true)
+  assert.deepEqual(parsed.value, {
+    schemaVersion: 1,
+    records: ['2026-12-08', '2026-12-09', '2026-12-10'],
+  })
+  assert.deepEqual(
+    parsed.warnings.map((warning) => warning.code),
+    ['legacy-migrated', 'dropped-checkins'],
+  )
+  assert.equal(parsed.warnings[1].count, 2)
+})
+
+test('current check-in store de-duplicates and refuses a newer schema', () => {
+  const parsed = parseCheckins({
+    schemaVersion: 1,
+    records: ['2026-12-10', '2026-12-08', '2026-12-08', '2026-12-11'],
+  })
+  assert.equal(parsed.migrated, false)
+  assert.deepEqual(parsed.value.records, ['2026-12-08', '2026-12-10', '2026-12-11'])
+  assert.throws(
+    () => parseCheckins({ schemaVersion: 3, records: [] }),
+    (error) => error instanceof DataIssue && error.code === 'unsupported',
+  )
+})
+
+test('check-in mutations are idempotent and reversible', () => {
+  const first = addCheckin([], '2026-12-10')
+  assert.equal(first.changed, true)
+  assert.deepEqual(first.records, ['2026-12-10'])
+  assert.equal(addCheckin(first.records, '2026-12-10').changed, false)
+
+  const second = addCheckin(first.records, '2026-12-08')
+  assert.deepEqual(second.records, ['2026-12-08', '2026-12-10'])
+  assert.deepEqual(removeCheckin(second.records, '2026-12-10').records, ['2026-12-08'])
+  assert.equal(removeCheckin(second.records, '2026-12-11').changed, false)
+  assert.equal(addCheckin([], '2026-02-30').changed, false)
+})
+
+/* --------------------------------------------------------------- weights */
+
+test('weight store ignores invalid rows and keeps the newest duplicate', () => {
+  const parsed = parseWeights({
+    schemaVersion: 1,
+    records: [
+      { date: '2026-12-08', weightKg: 77.2, createdAt: '2026-12-08T01:00:00Z', updatedAt: '2026-12-08T01:00:00Z' },
+      { date: '2026-12-10', weightKg: 77.4, createdAt: '2026-12-10T01:00:00Z', updatedAt: '2026-12-10T01:00:00Z' },
+      { date: '2026-12-10', weightKg: 77.6, createdAt: '2026-12-10T01:00:00Z', updatedAt: '2026-12-10T02:00:00Z' },
+      { date: '2026-12-11', weightKg: 77.25, createdAt: '2026-12-11T01:00:00Z', updatedAt: '2026-12-11T01:00:00Z' },
+      { date: '2026-02-30', weightKg: 77.6, createdAt: '2026-02-30T01:00:00Z', updatedAt: '2026-02-30T01:00:00Z' },
+      { date: '2026-12-12', weightKg: 77.6 },
+    ],
+  })
+  assert.deepEqual(parsed.value.records.map((record) => [record.date, record.weightKg]), [
+    ['2026-12-08', 77.2],
+    ['2026-12-10', 77.6],
+  ])
+  assert.deepEqual(
+    parsed.warnings.map((warning) => [warning.code, warning.count]),
+    [
+      ['dropped-weights', 3],
+      ['duplicate-weights', 1],
+    ],
+  )
+})
+
+test('one weight per day: a second save overwrites and refreshes the timestamp', () => {
+  const first = upsertWeight([], { date: '2026-12-10', weightKg: 77.2, now: '2026-12-10T12:00:00.000Z' })
+  assert.equal(first.changed, true)
+  assert.equal(first.records.length, 1)
+  assert.equal(first.records[0].createdAt, '2026-12-10T12:00:00.000Z')
+
+  const second = upsertWeight(first.records, {
+    date: '2026-12-10',
+    weightKg: 77.4,
+    now: '2026-12-10T13:00:00.000Z',
+  })
+  assert.equal(second.records.length, 1)
+  assert.equal(second.records[0].weightKg, 77.4)
+  assert.equal(second.records[0].createdAt, '2026-12-10T12:00:00.000Z')
+  assert.equal(second.records[0].updatedAt, '2026-12-10T13:00:00.000Z')
+
+  assert.equal(upsertWeight([], { date: '2026-12-10', weightKg: 77.25, now: 'x' }).changed, false)
+  assert.deepEqual(deleteWeight(second.records, '2026-12-10').records, [])
+})
+
+/* ------------------------------------------------------- disk behaviour */
+
+test('the disk store creates defaults, serializes writes, and recovers from its backup', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-store-'))
+  try {
+    const store = new DietStore(directory)
+
+    const initial = await store.snapshot()
+    assert.deepEqual(initial.values.checkins.records, [])
+    assert.deepEqual(initial.values.weights.records, [])
+    assert.deepEqual(initial.values.settings, { schemaVersion: 1, planName: '健康打卡' })
+    assert.deepEqual((await readdir(directory)).sort(), ['checkins.json', 'settings.json', 'weights.json'])
+
+    const checked = await store.mutate('checkins', (records) => addCheckin(records, '2026-12-08'))
+    assert.equal(checked.changed, true)
+    assert.deepEqual(checked.values.checkins.records, ['2026-12-08'])
+    // The first check-in write copied the previous empty store into the backup.
+    assert.ok((await readFile(path.join(directory, 'checkins.json.bak'), 'utf8')).includes('"records"'))
+
+    await store.mutate('checkins', (records) => addCheckin(records, '2026-12-09'))
+    await writeFile(path.join(directory, 'checkins.json'), '{ this is not json', 'utf8')
+    const recovered = await store.snapshot()
+    // The backup is the previous valid write, so recovery loses at most the
+    // most recent write rather than clearing the history.
+    assert.deepEqual(recovered.values.checkins.records, ['2026-12-08'])
+    assert.ok(recovered.warnings.some((warning) => warning.code === 'recovered'))
+
+    const names = await readdir(directory)
+    assert.ok(
+      names.some((name) => name.startsWith('checkins.json.corrupt-')),
+      'the damaged original is preserved',
+    )
+    assert.ok(
+      (await readFile(path.join(directory, 'checkins.json'), 'utf8')).includes('2026-12-08'),
+      'the recovered store is written back',
+    )
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a damaged file without a backup is blocked, never cleared', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-blocked-'))
+  try {
+    const store = new DietStore(directory)
+    await store.snapshot()
+    await writeFile(path.join(directory, 'settings.json'), '{ broken', 'utf8')
+    await assert.rejects(
+      () => store.snapshot(),
+      (error) => error.code === 'corrupt' && error.file.endsWith('settings.json'),
+    )
+    // The original file is still there with its damaged bytes.
+    assert.equal(await readFile(path.join(directory, 'settings.json'), 'utf8'), '{ broken')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a newer schema blocks writes instead of downgrading', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-newer-'))
+  try {
+    const store = new DietStore(directory)
+    await store.snapshot()
+    await writeFile(
+      path.join(directory, 'weights.json'),
+      JSON.stringify({ schemaVersion: 2, records: [] }),
+      'utf8',
+    )
+    await assert.rejects(
+      () => store.mutate('weights', (records) => records),
+      (error) => error.code === 'unsupported',
+    )
+    assert.equal(
+      JSON.parse(await readFile(path.join(directory, 'weights.json'), 'utf8')).schemaVersion,
+      2,
+      'the newer file is untouched',
+    )
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+/* ------------------------------------------------------------ HTTP route */
+
+test('apply registers one authenticated route over the connection fetch service', () => {
+  const routes = []
+  const ctx = {
+    effect: (factory) => factory(),
+    connection: {
+      fetch: {
+        register: (route) => {
+          routes.push(route)
+          return () => {}
+        },
+      },
+    },
+  }
+  apply(ctx)
+  assert.equal(routes.length, 1)
+  assert.equal(routes[0].path, '/api/diet')
+  assert.deepEqual(routes[0].methods, ['GET', 'POST'])
+  assert.equal(routes[0].requestBody, 'buffered')
+  assert.equal(typeof routes[0].fetch, 'function')
+})
+
+test('concurrent historical entries persist across a fresh store instance', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-history-'))
+  try {
+    const handle = createFetchHandler(new DietStore(directory))
+    const date = addDays(todayKey(), -5)
+    const call = async (payload) => {
+      const response = await handle(new Request('http://diet.local/api/diet', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }))
+      assert.equal(response.status, 200)
+      return response.json()
+    }
+    const results = await Promise.all([
+      call({ action: 'backfillCheckin', date }),
+      call({ action: 'backfillCheckin', date }),
+      call({ action: 'saveWeight', date, weightKg: 81.2 }),
+    ])
+    assert.equal(results.filter((result) => result.action === 'backfillCheckin' && result.changed).length, 1)
+    const reopened = await new DietStore(directory).snapshot()
+    assert.deepEqual(reopened.values.checkins.records, [date])
+    assert.equal(reopened.values.weights.records.length, 1)
+    assert.equal(reopened.values.weights.records[0].date, date)
+    assert.equal(reopened.values.weights.records[0].weightKg, 81.2)
+    assert.match(reopened.values.weights.records[0].createdAt, /^\d{4}-\d{2}-\d{2}T.*Z$/)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('the /api/diet route serves state and validates every mutation', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-route-'))
+  try {
+    const handle = createFetchHandler(new DietStore(directory))
+    const call = (payload) =>
+      handle(
+        new Request('http://diet.local/api/diet', {
+          method: payload === undefined ? 'GET' : 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: payload === undefined ? undefined : JSON.stringify(payload),
+        }),
+      )
+
+    let response = await call()
+    assert.equal(response.status, 200)
+    let body = await response.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.today, todayKey())
+    assert.deepEqual(body.checkins, [])
+    assert.deepEqual(body.weights, [])
+    assert.deepEqual(body.warnings, [])
+
+    response = await call({ action: 'checkin' })
+    body = await response.json()
+    assert.equal(body.changed, true)
+    assert.deepEqual(body.checkins, [body.today])
+    const today = body.today
+
+    // A repeated click stays idempotent.
+    response = await call({ action: 'checkin' })
+    body = await response.json()
+    assert.equal(body.changed, false)
+    assert.deepEqual(body.checkins, [body.today])
+
+    response = await call({ action: 'undoCheckin' })
+    body = await response.json()
+    assert.equal(body.changed, true)
+    assert.deepEqual(body.checkins, [])
+
+    const yesterday = addDays(today, -1)
+    const future = addDays(today, 1)
+    response = await call({ action: 'backfillCheckin', date: yesterday })
+    body = await response.json()
+    assert.equal(body.changed, true)
+    assert.deepEqual(body.checkins, [yesterday])
+    response = await call({ action: 'backfillCheckin', date: yesterday })
+    body = await response.json()
+    assert.equal(body.changed, false, 'backfilling the same day is idempotent')
+    assert.deepEqual(body.checkins, [yesterday])
+    for (const date of [undefined, today, '2026-02-30', 20260101]) {
+      response = await call({ action: 'backfillCheckin', date })
+      assert.equal(response.status, 400, String(date))
+      assert.equal((await response.json()).code, 'invalid-date')
+    }
+    response = await call({ action: 'backfillCheckin', date: future })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).code, 'future-date')
+    assert.deepEqual((await (await call()).json()).checkins, [yesterday])
+
+    response = await call({ action: 'saveWeight', weightKg: 77.2 })
+    body = await response.json()
+    assert.equal(body.weights.length, 1)
+    assert.equal(body.weights[0].weightKg, 77.2)
+    const firstCreatedAt = body.weights[0].createdAt
+
+    response = await call({ action: 'saveWeight', weightKg: 77.4 })
+    body = await response.json()
+    assert.equal(body.weights.length, 1, 'one record per day')
+    assert.equal(body.weights[0].weightKg, 77.4)
+    assert.equal(body.weights[0].createdAt, firstCreatedAt, 'createdAt survives an overwrite')
+
+    response = await call({ action: 'saveWeight', date: yesterday, weightKg: 78.1 })
+    body = await response.json()
+    assert.deepEqual(body.weights.map(({ date, weightKg }) => [date, weightKg]), [
+      [yesterday, 78.1], [today, 77.4],
+    ])
+    const pastCreatedAt = body.weights[0].createdAt
+    response = await call({ action: 'saveWeight', date: yesterday, weightKg: 78.3 })
+    body = await response.json()
+    assert.equal(body.weights.length, 2, 'correcting a past date overwrites its only record')
+    assert.equal(body.weights[0].weightKg, 78.3)
+    assert.equal(body.weights[0].createdAt, pastCreatedAt)
+    assert.equal(body.checkins.length, 1, 'weight writes do not alter check-ins')
+
+    const baseline = body.weights[0]
+    response = await call({
+      action: 'saveWeight', date: yesterday, weightKg: 78.5,
+      expectedUpdatedAt: baseline.updatedAt, expectedWeightKg: baseline.weightKg,
+    })
+    assert.equal(response.status, 200)
+    response = await call({
+      action: 'saveWeight', date: yesterday, weightKg: 78.7,
+      expectedUpdatedAt: baseline.updatedAt, expectedWeightKg: baseline.weightKg,
+    })
+    assert.equal(response.status, 409, 'a stale window must not overwrite the newer record')
+    assert.equal((await response.json()).code, 'conflict')
+    response = await call({
+      action: 'saveWeight', date: yesterday, weightKg: 78.7,
+      expectedUpdatedAt: null, expectedWeightKg: null,
+    })
+    assert.equal(response.status, 409, 'a newly created record must not be overwritten as an add')
+    assert.equal((await (await call()).json()).weights[0].weightKg, 78.5)
+
+    response = await call({ action: 'saveWeight', weightKg: 77.25 })
+    assert.equal(response.status, 400)
+    body = await response.json()
+    assert.equal(body.code, 'invalid-weight')
+    for (const date of ['', '2026-02-30', 0]) {
+      response = await call({ action: 'saveWeight', date, weightKg: 80 })
+      assert.equal(response.status, 400)
+      assert.equal((await response.json()).code, 'invalid-date')
+    }
+    response = await call({ action: 'saveWeight', date: future, weightKg: 80 })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).code, 'future-date')
+    assert.equal((await (await call()).json()).weights.length, 2)
+
+    response = await call({
+      action: 'deleteWeight', date: yesterday,
+      expectedUpdatedAt: baseline.updatedAt, expectedWeightKg: baseline.weightKg,
+    })
+    assert.equal(response.status, 409, 'a stale delete cannot remove a newer weight')
+    assert.equal((await response.json()).code, 'conflict')
+
+    response = await call({ action: 'deleteWeight', date: today })
+    body = await response.json()
+    assert.equal(body.changed, true)
+    assert.deepEqual(body.weights.map((record) => record.date), [yesterday])
+    assert.deepEqual(body.checkins, [yesterday], 'deleting a weight leaves check-ins intact')
+
+    response = await call({ action: 'deleteWeight', date: yesterday })
+    body = await response.json()
+    assert.deepEqual(body.weights, [])
+    assert.deepEqual(body.checkins, [yesterday])
+
+    response = await call({ action: 'deleteWeight', date: '2026-02-30' })
+    assert.equal(response.status, 400)
+
+    response = await call({ action: 'doesNotExist' })
+    assert.equal(response.status, 400)
+    body = await response.json()
+    assert.equal(body.code, 'bad-request')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})

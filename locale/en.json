@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH Diet",
+    "description": "A local-first check-in calendar and weight tracker. Open it from the scale icon in the sidebar: check in for today or choose a past date to add a missed check-in; enter or correct a weight for today or any past date, then review the calendar, totals, and 7/30/90-day or full trend. At most one check-in and one weight per date; future dates cannot be filled. All data stays on this device when the plugin is turned off. Past weights can also be deleted from history.",
+    "detail": "docs/DETAIL.md"
+  }
+}
