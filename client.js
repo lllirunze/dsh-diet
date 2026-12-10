@@ -291,11 +291,12 @@ window.__ModuleLoader__.load({
 .diet-unit{font-size:12px;color:var(--diet-text-2)}
 .diet-history{margin-top:12px;padding-top:10px;border-top:1px solid var(--diet-border)}
 .diet-history-list{list-style:none;max-height:216px;margin:6px 0 0;padding:0;overflow-y:auto;overscroll-behavior:contain}
-.diet-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px dashed var(--diet-border);font-size:12.5px;line-height:18px}
+.diet-history-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--diet-border);font-size:12.5px;line-height:18px}
 .diet-history-row:last-child{border-bottom:none}
 .diet-history-date{color:var(--diet-text-2)}
 .diet-history-weight{font-weight:600}
-.diet-history-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.diet-history-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-start;min-width:0}
+.diet-history-row > .diet-confirm{grid-column:1/-1}
 .diet-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--dsw-alias-state-error-primary,#B3261E);border-radius:12px;background:var(--diet-card);font-size:12.5px;line-height:19px}
 .diet-banner-text{min-width:0;overflow-wrap:anywhere;color:var(--diet-text)}
 .diet-notice{padding:10px 13px;border:1px solid var(--diet-border);border-radius:11px;background:var(--diet-tint);font-size:12px;line-height:18px;color:var(--diet-text)}
@@ -304,7 +305,7 @@ window.__ModuleLoader__.load({
 .diet-noscript{font-size:13px;color:var(--diet-text-2)}
 .diet-page button:focus-visible,.diet-page input:focus-visible,.diet-page [tabindex]:focus-visible{outline:2px solid var(--diet-focus);outline-offset:2px}
 @container (max-width:760px){.diet-grid{grid-template-columns:minmax(0,1fr)}}
-@container (max-width:380px){.diet-day{min-height:0;font-size:11px}.diet-weekdays,.diet-week{gap:2px}}
+@container (max-width:380px){.diet-day{min-height:0;font-size:11px}.diet-weekdays,.diet-week{gap:2px}.diet-history-row{grid-template-columns:repeat(2,minmax(0,1fr))}.diet-history-actions{grid-column:1/-1}}
 @media (max-width:860px){.diet-brand-title{font-size:20px}.diet-page{padding:calc(20px + var(--dsh-frame-top-clearance,0px)) 20px 20px}}
 @media (prefers-reduced-motion:reduce){.diet-page *{transition:none!important;animation:none!important}}
 `
@@ -1495,8 +1496,9 @@ window.__ModuleLoader__.load({
                             },
                             text('weight.delete'),
                           ),
-                          armedDelete === record.date
-                            ? h(
+                        ),
+                        armedDelete === record.date
+                          ? h(
                                 'span',
                                 { className: 'diet-confirm' },
                                 text('weight.deleteConfirm'),
@@ -1529,7 +1531,6 @@ window.__ModuleLoader__.load({
                                 ),
                               )
                             : null,
-                        ),
                       ),
                     ),
                   )
