@@ -577,7 +577,7 @@ window.__ModuleLoader__.load({
      */
     function buildChartLayout(points, range, today, width) {
       const height = 218
-      const margin = { left: 44, right: 14, top: 12, bottom: 26 }
+      const margin = { left: 44, right: 14, top: 28, bottom: 26 }
       const totalWidth = Math.max(260, width)
       const plotWidth = totalWidth - margin.left - margin.right
       const plotHeight = height - margin.top - margin.bottom
@@ -1092,7 +1092,7 @@ window.__ModuleLoader__.load({
               role: 'group',
               'aria-label': text('chart.aria'),
             },
-            h('text', { x: 10, y: layout.top + 4, className: 'diet-axis-text' }, text('weight.unit')),
+            h('text', { x: layout.left - 7, y: layout.top - 14, textAnchor: 'end', className: 'diet-axis-text' }, text('weight.unit')),
             layout.yTicks.map((tick) =>
               h(
                 'g',
