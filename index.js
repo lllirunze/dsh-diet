@@ -25,6 +25,7 @@ import {
   SCHEMA_VERSION,
   addCheckin,
   deleteWeight,
+  isWeightPeriod,
   isValidWeightValue,
   parseCheckins,
   parseSettings,
@@ -339,6 +340,7 @@ function stateOf(loaded, action, changed) {
     today: todayKey(),
     settings: loaded.values.settings,
     checkins: loaded.values.checkins.records,
+    supportsWeightPeriods: true,
     weights: loaded.values.weights.records,
     warnings,
   }
@@ -382,14 +384,15 @@ async function handle(dietStore, request) {
     return reply(stateOf(loaded, action, loaded.changed))
   }
 
-  if (action === 'saveWeight') {
-    const weightKg = payload?.weightKg
-    if (!isValidWeightValue(weightKg)) {
+  if (action === 'saveWeight' || action === 'deleteWeight') {
+    const { period = 'evening', weightKg, date: requestedDate } = payload
+    if (!isWeightPeriod(period)) return reply({ ok: false, code: 'invalid-period' }, 400)
+    if (action === 'saveWeight' && !isValidWeightValue(weightKg)) {
       return reply({ ok: false, code: 'invalid-weight' }, 400)
     }
     // Omitting the date remains compatible with the original today's-weight UI.
-    const requestedDate = payload?.date
-    if (requestedDate !== undefined && (typeof requestedDate !== 'string' || !isValidDateKey(requestedDate))) {
+    if ((action === 'deleteWeight' || requestedDate !== undefined) &&
+        (typeof requestedDate !== 'string' || !isValidDateKey(requestedDate))) {
       return reply({ ok: false, code: 'invalid-date' }, 400)
     }
     const loaded = await dietStore.mutate('weights', (records) => {
@@ -400,31 +403,15 @@ async function handle(dietStore, request) {
       // read/modify/write, not before it, so another window cannot overwrite
       // a newly added, changed, or deleted measurement without noticing.
       if (Object.hasOwn(payload, 'expectedUpdatedAt')) {
-        const current = records.find((record) => record.date === date)
+        const current = records.find((record) => record.date === date && record.period === period)
         if (
           payload.expectedUpdatedAt !== (current?.updatedAt ?? null) ||
           payload.expectedWeightKg !== (current?.weightKg ?? null)
         ) throw new WriteConflict()
       }
-      return upsertWeight(records, { date, weightKg, now: nowIso() })
-    })
-    return reply(stateOf(loaded, action, loaded.changed))
-  }
-
-  if (action === 'deleteWeight') {
-    const date = payload?.date
-    if (typeof date !== 'string' || !isValidDateKey(date)) {
-      return reply({ ok: false, code: 'invalid-date' }, 400)
-    }
-    const loaded = await dietStore.mutate('weights', (records) => {
-      if (Object.hasOwn(payload, 'expectedUpdatedAt')) {
-        const current = records.find((record) => record.date === date)
-        if (
-          payload.expectedUpdatedAt !== (current?.updatedAt ?? null) ||
-          payload.expectedWeightKg !== (current?.weightKg ?? null)
-        ) throw new WriteConflict()
-      }
-      return deleteWeight(records, date)
+      return action === 'deleteWeight'
+        ? deleteWeight(records, date, period)
+        : upsertWeight(records, { date, period, weightKg, now: nowIso() })
     })
     return reply(stateOf(loaded, action, loaded.changed))
   }

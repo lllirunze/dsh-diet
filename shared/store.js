@@ -127,12 +127,22 @@ function isTimestamp(value) {
   return typeof value === 'string' && value !== '' && !Number.isNaN(Date.parse(value))
 }
 
+export function isWeightPeriod(period) {
+  return period === 'morning' || period === 'evening'
+}
+
+function compareWeights(a, b) {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1
+  return Number(a.period === 'evening') - Number(b.period === 'evening')
+}
+
 /**
  * Validate the weight store, dropping records whose date, weight, or
  * timestamps violate the contract (with a warning the page surfaces) and
- * keeping only the newest record per date.
+ * keeping only the newest record per date and period. Legacy rows are
+ * normalized in memory and written on the next weight mutation.
  * @param {unknown} raw
- * @returns {{ value: { schemaVersion: 1, records: Array<{ date: string, weightKg: number, createdAt: string, updatedAt: string }> }, warnings: StoreWarning[], migrated: boolean }}
+ * @returns {{ value: { schemaVersion: 1, records: Array<{ date: string, period: string, weightKg: number, createdAt: string, updatedAt: string }> }, warnings: StoreWarning[], migrated: boolean }}
  */
 export function parseWeights(raw) {
   if (!isPlainObject(raw)) throw new DataIssue('invalid', 'weights')
@@ -140,7 +150,7 @@ export function parseWeights(raw) {
   if (!Array.isArray(raw.records)) throw new DataIssue('invalid', 'weights')
 
   const warnings = []
-  const byDate = new Map()
+  const bySlot = new Map()
   let dropped = 0
   let duplicates = 0
 
@@ -149,10 +159,11 @@ export function parseWeights(raw) {
       dropped += 1
       continue
     }
-    const { date, weightKg, createdAt, updatedAt } = entry
+    const { date, period = 'evening', weightKg, createdAt, updatedAt } = entry
     if (
       typeof date !== 'string' ||
       !isValidDateKey(date) ||
+      !isWeightPeriod(period) ||
       !isValidWeightValue(weightKg) ||
       !isTimestamp(createdAt) ||
       !isTimestamp(updatedAt)
@@ -160,14 +171,15 @@ export function parseWeights(raw) {
       dropped += 1
       continue
     }
-    const record = { date, weightKg, createdAt, updatedAt }
-    const previous = byDate.get(date)
+    const record = { date, period, weightKg, createdAt, updatedAt }
+    const key = `${date}:${period}`
+    const previous = bySlot.get(key)
     if (previous === undefined) {
-      byDate.set(date, record)
+      bySlot.set(key, record)
       continue
     }
     duplicates += 1
-    if (Date.parse(record.updatedAt) >= Date.parse(previous.updatedAt)) byDate.set(date, record)
+    if (Date.parse(record.updatedAt) >= Date.parse(previous.updatedAt)) bySlot.set(key, record)
   }
 
   if (dropped > 0) warnings.push({ code: 'dropped-weights', count: dropped })
@@ -175,7 +187,7 @@ export function parseWeights(raw) {
   return {
     value: {
       schemaVersion: SCHEMA_VERSION,
-      records: [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+      records: [...bySlot.values()].sort(compareWeights),
     },
     warnings,
     migrated: false,
@@ -200,21 +212,18 @@ export function removeCheckin(records, date) {
 }
 
 /**
- * Insert or overwrite the record for one date. A second save on the same day
- * keeps `createdAt`, refreshes `updatedAt`, and still yields one data point.
- * @param {Array<{ date: string, weightKg: number, createdAt: string, updatedAt: string }>} records
- * @param {{ date: string, weightKg: number, now: string }} input
+ * Update only the selected period, preserving the original creation time.
+ * @param {Array<{ date: string, period: string, weightKg: number, createdAt: string, updatedAt: string }>} records
+ * @param {{ date: string, period?: string, weightKg: number, now: string }} input
  */
 export function upsertWeight(records, input) {
-  const { date, weightKg, now } = input
-  if (!isValidDateKey(date) || !isValidWeightValue(weightKg)) return { changed: false, records }
-  const index = records.findIndex((record) => record.date === date)
+  const { date, period = 'evening', weightKg, now } = input
+  if (!isValidDateKey(date) || !isWeightPeriod(period) || !isValidWeightValue(weightKg)) return { changed: false, records }
+  const index = records.findIndex((record) => record.date === date && record.period === period)
   if (index === -1) {
     return {
       changed: true,
-      records: [...records, { date, weightKg, createdAt: now, updatedAt: now }].sort((a, b) =>
-        a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
-      ),
+      records: [...records, { date, period, weightKg, createdAt: now, updatedAt: now }].sort(compareWeights),
     }
   }
   const next = records.slice()
@@ -222,8 +231,7 @@ export function upsertWeight(records, input) {
   return { changed: true, records: next }
 }
 
-/** @param {Array<{ date: string }>} records @param {string} date */
-export function deleteWeight(records, date) {
-  const next = records.filter((record) => record.date !== date)
+export function deleteWeight(records, date, period = 'evening') {
+  const next = records.filter((record) => record.date !== date || record.period !== period)
   return { changed: next.length !== records.length, records: next }
 }

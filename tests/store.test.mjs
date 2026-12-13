@@ -144,10 +144,11 @@ test('weight store ignores invalid rows and keeps the newest duplicate', () => {
   )
 })
 
-test('one weight per day: a second save overwrites and refreshes the timestamp', () => {
+test('legacy saves update the evening weight and refresh the timestamp', () => {
   const first = upsertWeight([], { date: '2026-12-10', weightKg: 77.2, now: '2026-12-10T12:00:00.000Z' })
   assert.equal(first.changed, true)
   assert.equal(first.records.length, 1)
+  assert.equal(first.records[0].period, 'evening')
   assert.equal(first.records[0].createdAt, '2026-12-10T12:00:00.000Z')
 
   const second = upsertWeight(first.records, {
@@ -165,6 +166,47 @@ test('one weight per day: a second save overwrites and refreshes the timestamp',
 })
 
 /* ------------------------------------------------------- disk behaviour */
+
+test('legacy weights become evenings; period-specific edits, conflicts and deletes survive reload', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-period-'))
+  try {
+    const date = '2020-05-01'
+    const stamp = '2020-05-01T01:00:00Z'
+    const legacy = { date, weightKg: 71, createdAt: stamp, updatedAt: stamp }
+    const file = path.join(directory, 'weights.json')
+    const original = JSON.stringify({ schemaVersion: 1, records: [legacy] })
+    await writeFile(file, original)
+    const handle = createFetchHandler(new DietStore(directory))
+    const call = (payload) => handle(new Request('http://diet.local/api/diet', {
+      method: 'POST', body: JSON.stringify({ date, ...payload }),
+    }))
+    const morning = { action: 'saveWeight', period: 'morning', weightKg: 70.1 }
+    const added = await (await call({ ...morning, expectedUpdatedAt: null, expectedWeightKg: null })).json()
+    const [am, pm] = added.weights
+    assert.equal(am.period, 'morning')
+    assert.deepEqual(pm, { ...legacy, period: 'evening' })
+    assert.equal(await readFile(`${file}.bak`, 'utf8'), original)
+    const edit = { ...morning, weightKg: 70.2, expectedUpdatedAt: am.updatedAt, expectedWeightKg: am.weightKg }
+    await call({ action: 'saveWeight', period: 'evening', weightKg: 71.5 })
+    assert.equal((await call(edit)).status, 200)
+    assert.equal((await call(edit)).status, 409)
+    assert.equal((await call({ ...edit, action: 'deleteWeight' })).status, 409)
+    for (const period of [null, 'noon', '']) {
+      for (const action of ['saveWeight', 'deleteWeight']) {
+        assert.equal((await call({ action, period, weightKg: 80 })).status, 400)
+      }
+    }
+    const snapshot = await new DietStore(directory).snapshot()
+    assert.deepEqual(snapshot.values.weights.records.map(r => [r.period, r.weightKg, r.createdAt]), [
+      ['morning', 70.2, am.createdAt], ['evening', 71.5, stamp],
+    ])
+    const deleted = await (await call({ action: 'deleteWeight' })).json()
+    assert.deepEqual(deleted.weights, [snapshot.values.weights.records[0]])
+    assert.deepEqual((await (await call({ action: 'deleteWeight', period: 'morning' })).json()).weights, [])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
 
 test('the disk store creates defaults, serializes writes, and recovers from its backup', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-store-'))
@@ -318,6 +360,7 @@ test('the /api/diet route serves state and validates every mutation', async () =
     let body = await response.json()
     assert.equal(body.ok, true)
     assert.equal(body.today, todayKey())
+    assert.equal(body.supportsWeightPeriods, true)
     assert.deepEqual(body.checkins, [])
     assert.deepEqual(body.weights, [])
     assert.deepEqual(body.warnings, [])
@@ -367,7 +410,7 @@ test('the /api/diet route serves state and validates every mutation', async () =
 
     response = await call({ action: 'saveWeight', weightKg: 77.4 })
     body = await response.json()
-    assert.equal(body.weights.length, 1, 'one record per day')
+    assert.equal(body.weights.length, 1, 'one record per date and period')
     assert.equal(body.weights[0].weightKg, 77.4)
     assert.equal(body.weights[0].createdAt, firstCreatedAt, 'createdAt survives an overwrite')
 

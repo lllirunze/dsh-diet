@@ -67,6 +67,7 @@ window.__ModuleLoader__.load({
         'weight.range.all': '全部',
         'weight.latest': '最近记录',
         'weight.none': '暂无体重记录',
+        'weight.draft': '已恢复未保存的草稿。',
         'weight.rangeEmpty': '这个区间还没有记录，可以切换区间或选择日期补录。',
         'weight.todayLabel': '今日体重',
         'weight.pastLabel': '当日体重',
@@ -75,8 +76,13 @@ window.__ModuleLoader__.load({
         'weight.placeholder': '0.0',
         'weight.unit': 'kg',
         'weight.save': '保存记录',
-        'weight.update': '更新该日记录',
-        'weight.conflict': '该日期的记录已在其他窗口更改，请载入最新记录后再编辑。',
+        'weight.morning': '早上',
+        'weight.evening': '晚上',
+        'weight.period': '记录时段',
+        'weight.restart': '旧版后台仍在运行。原记录显示在「晚上」。请完全退出并重新打开 DeepSeek Harness 后再修改体重。',
+        'weight.edit': '编辑',
+        'weight.update': '更新记录',
+        'weight.conflict': '该时段的记录已在其他窗口更改，请载入最新记录后再编辑。',
         'weight.loadLatest': '载入最新记录',
         'weight.deleted': '已删除 {date} 的体重记录。',
         'weight.saving': '正在保存…',
@@ -85,17 +91,17 @@ window.__ModuleLoader__.load({
         'weight.invalid': '请输入有效的体重（kg）',
         'weight.decimals': '最多保留一位小数',
         'weight.saveError': '保存失败，请重试，输入已保留。',
-        'weight.history': '查看历史',
+        'weight.history': '查看早晚记录',
         'weight.historyHide': '收起历史',
         'weight.historyEmpty': '暂无历史记录',
         'weight.delete': '删除',
-        'weight.deleteConfirm': '删除这条记录？',
+        'weight.deleteConfirm': '删除 {date} 的 {value} kg 记录？',
         'weight.deleteYes': '确认删除',
         'weight.deleteError': '删除失败，请重试。',
-        'chart.caption': '相邻记录按日期连线；没有记录的日期不代表实际测量。',
+        'chart.caption': '早晚分别连线，悬停或聚焦数据点可对比当天记录。',
         'chart.aria': '体重趋势图',
         'chart.point': '{date}，{value} kg',
-        'chart.empty': '暂无体重记录',
+        'chart.empty': '暂无体重记录，可在下方补录。',
         'data.recovered': '已从备份恢复数据文件。',
         'data.dropped': '已忽略 {n} 条无效记录。',
         'data.duplicate': '已合并 {n} 条重复记录。',
@@ -157,6 +163,7 @@ window.__ModuleLoader__.load({
         'weight.range.all': 'All',
         'weight.latest': 'Latest',
         'weight.none': 'No weight records yet',
+        'weight.draft': 'Restored your unsaved draft.',
         'weight.rangeEmpty': 'No records in this range. Try another range or choose a date to add one.',
         'weight.todayLabel': "Today's weight",
         'weight.pastLabel': 'Weight on selected date',
@@ -165,8 +172,13 @@ window.__ModuleLoader__.load({
         'weight.placeholder': '0.0',
         'weight.unit': 'kg',
         'weight.save': 'Save record',
-        'weight.update': 'Update this date',
-        'weight.conflict': 'This date was changed in another window. Load its latest record before editing again.',
+        'weight.morning': 'Morning',
+        'weight.evening': 'Evening',
+        'weight.period': 'Time of day',
+        'weight.restart': 'The previous backend is still running. Existing records appear under Evening. Quit and reopen DeepSeek Harness to edit weights.',
+        'weight.edit': 'Edit',
+        'weight.update': 'Update record',
+        'weight.conflict': 'This measurement changed in another window. Load the latest record before editing again.',
         'weight.loadLatest': 'Load latest record',
         'weight.deleted': 'Deleted weight for {date}.',
         'weight.saving': 'Saving…',
@@ -175,17 +187,17 @@ window.__ModuleLoader__.load({
         'weight.invalid': 'Enter a valid weight in kg',
         'weight.decimals': 'Use at most one decimal place',
         'weight.saveError': 'Could not save. Your input is kept; try again.',
-        'weight.history': 'Show history',
+        'weight.history': 'Show morning and evening history',
         'weight.historyHide': 'Hide history',
         'weight.historyEmpty': 'No history yet',
         'weight.delete': 'Delete',
-        'weight.deleteConfirm': 'Delete this record?',
+        'weight.deleteConfirm': 'Delete {value} kg for {date}?',
         'weight.deleteYes': 'Delete',
         'weight.deleteError': 'Could not delete. Try again.',
-        'chart.caption': 'Points connect adjacent records; days without a record are not measurements.',
+        'chart.caption': 'Morning and evening are plotted separately. Hover or focus a point to compare that day’s measurements.',
         'chart.aria': 'Weight trend chart',
         'chart.point': '{date}, {value} kg',
-        'chart.empty': 'No weight records yet',
+        'chart.empty': 'No weight records yet. Add a weight below.',
         'data.recovered': 'Recovered a data file from its backup.',
         'data.dropped': 'Ignored {n} invalid record(s).',
         'data.duplicate': 'Merged {n} duplicate record(s).',
@@ -276,10 +288,20 @@ window.__ModuleLoader__.load({
 .diet-chart svg{display:block;width:100%;overflow:visible}
 .diet-chart .diet-axis-text{fill:var(--diet-text-2);font-size:10px}
 .diet-chart .diet-grid-line{stroke:var(--diet-border);stroke-width:1;shape-rendering:crispEdges}
-.diet-chart .diet-line{fill:none;stroke:var(--diet-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.diet-point{fill:var(--diet-card);stroke:var(--diet-accent);stroke-width:2;cursor:pointer;transition:r .12s ease}
-.diet-point[data-active="true"]{fill:var(--diet-accent);stroke:var(--diet-card)}
-.diet-point:focus-visible{outline:none;fill:var(--diet-accent);stroke:var(--diet-focus);stroke-width:3}
+.diet-page{--diet-morning:#B87716;--diet-evening:#286B82}
+.diet-page[data-scheme="dark"]{--diet-morning:#F2BE63;--diet-evening:#75C5DA}
+.diet-card [data-period="morning"]{--series:var(--diet-morning)}
+.diet-card [data-period="evening"]{--series:var(--diet-evening)}
+.diet-weight-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:12px}
+.diet-key{display:inline-flex;align-items:center;gap:6px}
+.diet-key::before{content:'';width:24px;border-top:2px solid var(--series)}
+.diet-key[data-period="evening"]::before{border-top-style:dashed}
+.diet-tooltip-values{display:grid;grid-template-columns:max-content max-content;column-gap:5px;text-align:left}
+.diet-chart .diet-line{fill:none;stroke:var(--series);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.diet-line[data-period="evening"]{stroke-dasharray:6 5}
+.diet-point{fill:var(--diet-card);stroke:var(--series);stroke-width:2;cursor:pointer;transition:r .12s ease}
+.diet-point[data-active="true"]{fill:var(--series)}
+.diet-point:focus-visible{outline:none;stroke-width:3}
 .diet-tooltip{position:absolute;z-index:2;transform:translate(-50%,-100%);padding:4px 8px;border:1px solid var(--diet-control-border);border-radius:7px;background:var(--diet-card);color:var(--diet-text);font-size:11px;line-height:16px;white-space:nowrap;pointer-events:none}
 .diet-chart-empty{display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:180px;margin-top:8px;border:1px dashed var(--diet-border);border-radius:10px;font-size:12px;color:var(--diet-text-2)}
 .diet-caption{margin:8px 0 0;font-size:11px;line-height:16px;color:var(--diet-text-2)}
@@ -571,6 +593,8 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------ chart layout */
 
+    const WEIGHT_PERIODS = ['morning', 'evening']
+
     /**
      * Pure layout for one trend view. Dates map by their real day distance,
      * so a weekend gap looks like a weekend gap. Missing days are simply not
@@ -652,6 +676,7 @@ window.__ModuleLoader__.load({
         top: margin.top,
         bottom: margin.top + plotHeight,
         points: plotted,
+        series: WEIGHT_PERIODS.map(period => ({ period, entries: plotted.filter(entry => entry.period === period) })),
         yTicks,
         xTicks,
       }
@@ -1042,7 +1067,7 @@ window.__ModuleLoader__.load({
       function TrendChart({ points, range, today, emptyLabel }) {
         const wrapRef = useRef(null)
         const [width, setWidth] = useState(0)
-        const [active, setActive] = useState(-1)
+        const [active, setActive] = useState(null)
 
         useEffect(() => {
           const element = wrapRef.current
@@ -1064,7 +1089,7 @@ window.__ModuleLoader__.load({
         )
 
         useEffect(() => {
-          setActive(-1)
+          setActive(null)
         }, [range])
 
         if (layout.empty) {
@@ -1075,15 +1100,15 @@ window.__ModuleLoader__.load({
           )
         }
 
-        const point = active >= 0 ? layout.points[active] : undefined
+        const point = active === null ? undefined : layout.points.find(entry => slotKey(entry) === active)
         const tooltipLeft =
           point === undefined
             ? 0
-            : Math.min(Math.max(point.x, 62), Math.max(62, layout.width - 62))
+            : Math.min(Math.max(point.x, 90), Math.max(90, layout.width - 90))
 
         return h(
           'div',
-          { className: 'diet-chart', ref: wrapRef, onMouseLeave: () => setActive(-1) },
+          { className: 'diet-chart', ref: wrapRef, onMouseLeave: () => setActive(null) },
           h(
             'svg',
             {
@@ -1130,29 +1155,32 @@ window.__ModuleLoader__.load({
                 tick.label,
               ),
             ),
-            layout.points.length > 1
+            layout.series.map(({ period, entries }) => entries.length > 1
               ? h('polyline', {
+                  key: period,
+                  'data-period': period,
                   className: 'diet-line',
-                  points: layout.points.map((entry) => `${entry.x},${entry.y}`).join(' '),
+                  points: entries.map((entry) => `${entry.x},${entry.y}`).join(' '),
                 })
-              : null,
-            layout.points.map((entry, index) =>
+              : null),
+            layout.points.map(entry =>
               h('circle', {
-                key: entry.date,
+                key: slotKey(entry),
+                'data-period': entry.period,
                 cx: entry.x,
                 cy: entry.y,
-                r: index === active ? 5 : 3.6,
+                r: point?.date === entry.date ? 5 : 4,
                 className: 'diet-point',
-                'data-active': index === active ? 'true' : undefined,
+                'data-active': point?.date === entry.date ? 'true' : undefined,
                 tabIndex: 0,
                 role: 'img',
                 'aria-label': text('chart.point', {
-                  date: formatLongDate(entry.date, localeId()),
+                  date: slotLabel(entry),
                   value: formatWeight(entry.weightKg),
                 }),
-                onMouseEnter: () => setActive(index),
-                onFocus: () => setActive(index),
-                onBlur: () => setActive(-1),
+                onMouseEnter: () => setActive(slotKey(entry)),
+                onFocus: () => setActive(slotKey(entry)),
+                onBlur: () => setActive(null),
               }),
             ),
           ),
@@ -1162,14 +1190,31 @@ window.__ModuleLoader__.load({
                 'div',
                 {
                   className: 'diet-tooltip',
-                  style: { left: `${tooltipLeft}px`, top: `${Math.max(22, point.y - 10)}px` },
+                  style: {
+                    left: `${tooltipLeft}px`,
+                    top: `${point.y < 76 ? point.y + 10 : point.y - 10}px`,
+                    transform: point.y < 76 ? 'translateX(-50%)' : undefined,
+                  },
                   'aria-hidden': 'true',
                 },
-                `${formatLongDate(point.date, localeId())} · ${formatWeight(point.weightKg)} kg`,
+                h('div', null, formatLongDate(point.date, localeId())),
+                h('div', { className: 'diet-tooltip-values' },
+                  layout.points.filter(entry => entry.date === point.date).flatMap(entry => [
+                    h('span', { key: entry.period, className: 'diet-key', 'data-period': entry.period }, text(`weight.${entry.period}`)),
+                    h('span', { key: `${entry.period}-value` }, `· ${formatWeight(entry.weightKg)} kg`),
+                  ])),
               ),
         )
       }
 
+      // The page can reload before the Host. A date-only Host cannot safely
+      // write two measurements, even if its current list happens to be empty.
+      function normalizeDietState(data) {
+        return { ...data, weights: data.weights.map(record => ({ period: 'evening', ...record })) }
+      }
+
+      const slotKey = ({ date, period }) => `${date}:${period}`
+      const slotLabel = ({ date, period }) => `${formatLongDate(date, localeId())} ${text(`weight.${period}`)}`
       const weightBase = (record) =>
         record === undefined ? null : { updatedAt: record.updatedAt, weightKg: record.weightKg }
       const matchesWeightBase = (base, record) =>
@@ -1177,10 +1222,13 @@ window.__ModuleLoader__.load({
         (base?.weightKg ?? null) === (record?.weightKg ?? null)
 
       function WeightCard({ state, send }) {
+        const readOnly = state.supportsWeightPeriods !== true
         const [range, setRange] = useState('30')
         const [selectedDate, setSelectedDate] = useState(state.today)
+        const [period, setPeriod] = useState('evening')
+        const inputRef = useRef(null)
         const [value, setValue] = useState('')
-        const [seededDate, setSeededDate] = useState(null)
+        const [seededKey, setSeededKey] = useState(null)
         const [baseline, setBaseline] = useState(null)
         const [dirty, setDirty] = useState(false)
         const drafts = useRef(new Map())
@@ -1189,19 +1237,44 @@ window.__ModuleLoader__.load({
         const [message, setMessage] = useState(null)
         const [historyOpen, setHistoryOpen] = useState(false)
         const [armedDelete, setArmedDelete] = useState(null)
+        const armedKey = armedDelete === null ? null : slotKey(armedDelete)
+        const [editKey, setEditKey] = useState(null)
         const [deleting, setDeleting] = useState(null)
         const deleteConfirmRef = useRef(null)
         const deleteTriggerRef = useRef(null)
         const historyButtonRef = useRef(null)
 
         useEffect(() => {
+          if (armedDelete === null) return
+          const current = state.weights.find((record) => slotKey(record) === armedKey)
+          if (!matchesWeightBase(armedDelete, current)) setArmedDelete(null)
+        }, [armedDelete, armedKey, state.weights])
+
+        useEffect(() => {
           if (armedDelete !== null) deleteConfirmRef.current?.focus()
         }, [armedDelete])
 
         const today = state.today
-        const selectedRecord = state.weights.find((record) => record.date === selectedDate)
-        const conflicted = seededDate === selectedDate && !matchesWeightBase(baseline, selectedRecord)
-        const latest = state.weights.length > 0 ? state.weights[state.weights.length - 1] : null
+        const selectedKey = slotKey({ date: selectedDate, period })
+        const selectedRecord = state.weights.find(record => slotKey(record) === selectedKey)
+        const conflicted = seededKey === selectedKey && !matchesWeightBase(baseline, selectedRecord)
+        const latest = state.weights.at(-1) ?? null
+        const periodLabel = text(`weight.${period}`)
+
+        useEffect(() => {
+          if (editKey !== selectedKey || seededKey !== selectedKey) return
+          inputRef.current?.focus()
+          inputRef.current?.select()
+          setEditKey(null)
+        }, [editKey, selectedKey, seededKey])
+
+        const selectSlot = (date, nextPeriod) => {
+          if (date === selectedDate && nextPeriod === period) return
+          if (dirty) drafts.current.set(selectedKey, { value, baseline, dirty: true })
+          else drafts.current.delete(selectedKey)
+          setSelectedDate(date)
+          setPeriod(nextPeriod)
+        }
 
         useEffect(() => {
           if (previousToday.current === today) return
@@ -1212,24 +1285,24 @@ window.__ModuleLoader__.load({
         }, [today, selectedDate, dirty])
 
         useEffect(() => {
-          if (seededDate !== selectedDate) {
-            const draft = drafts.current.get(selectedDate)
+          if (seededKey !== selectedKey) {
+            const draft = drafts.current.get(selectedKey)
             const keepDraft = draft?.dirty === true
-            setSeededDate(selectedDate)
+            setSeededKey(selectedKey)
             setValue(keepDraft ? draft.value : selectedRecord === undefined ? '' : formatWeight(selectedRecord.weightKg))
             setBaseline(keepDraft ? draft.baseline : weightBase(selectedRecord))
             setDirty(keepDraft)
-            setMessage(null)
+            setMessage(keepDraft ? { kind: 'ok', text: text('weight.draft') } : null)
             setArmedDelete(null)
           } else if (!dirty && !matchesWeightBase(baseline, selectedRecord)) {
             // A background refresh can safely update an untouched editor.
             setBaseline(weightBase(selectedRecord))
             setValue(selectedRecord === undefined ? '' : formatWeight(selectedRecord.weightKg))
           }
-        }, [selectedDate, selectedRecord, seededDate, dirty, baseline])
+        }, [selectedKey, selectedRecord, seededKey, dirty, baseline])
 
         const save = async () => {
-          if (busy || deleting !== null) return
+          if (readOnly || busy || deleting !== null || seededKey !== selectedKey) return
           if (conflicted) {
             setMessage({ kind: 'error', text: text('weight.conflict') })
             return
@@ -1248,17 +1321,18 @@ window.__ModuleLoader__.load({
           try {
             const saved = await send('saveWeight', {
               date: selectedDate,
+              period,
               weightKg: parsed.value,
               expectedUpdatedAt: baseline?.updatedAt ?? null,
               expectedWeightKg: baseline?.weightKg ?? null,
             })
-            setBaseline(weightBase(saved.weights.find((record) => record.date === selectedDate)))
+            setBaseline(weightBase(saved.weights.find((record) => slotKey(record) === selectedKey)))
             setDirty(false)
-            drafts.current.delete(selectedDate)
+            drafts.current.delete(selectedKey)
             setValue(formatWeight(parsed.value))
             setMessage({
               kind: 'ok',
-              text: text('weight.saved', { date: formatLongDate(selectedDate, localeId()) }),
+              text: text('weight.saved', { date: slotLabel({ date: selectedDate, period }) }),
             })
           } catch (error) {
             setMessage({ kind: 'error', text: ActionError(error, 'save') })
@@ -1267,25 +1341,26 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const remove = async (date) => {
-          if (deleting !== null || busy) return
-          setDeleting(date)
+        const remove = async (current) => {
+          if (readOnly || deleting !== null || busy) return
+          const key = slotKey(current)
+          setDeleting(key)
           setMessage(null)
           try {
-            const current = state.weights.find((record) => record.date === date)
             await send('deleteWeight', {
-              date,
+              date: current.date,
+              period: current.period,
               expectedUpdatedAt: current?.updatedAt ?? null,
               expectedWeightKg: current?.weightKg ?? null,
             })
             setArmedDelete(null)
-            drafts.current.delete(date)
-            if (date === selectedDate) {
+            drafts.current.delete(key)
+            if (key === selectedKey) {
               setValue('')
               setBaseline(null)
               setDirty(false)
             }
-            setMessage({ kind: 'ok', text: text('weight.deleted', { date: formatLongDate(date, localeId()) }) })
+            setMessage({ kind: 'ok', text: text('weight.deleted', { date: slotLabel(current) }) })
             requestAnimationFrame(() => historyButtonRef.current?.focus())
           } catch (error) {
             setMessage({ kind: 'error', text: ActionError(error, 'delete') })
@@ -1328,6 +1403,7 @@ window.__ModuleLoader__.load({
               ),
             ),
           ),
+          readOnly ? h('p', { className: 'diet-notice', role: 'status' }, text('weight.restart')) : null,
           h(
             'p',
             { className: 'diet-latest' },
@@ -1338,9 +1414,11 @@ window.__ModuleLoader__.load({
                   'span',
                   null,
                   h('strong', null, `${formatWeight(latest.weightKg)} kg`),
-                  ` · ${formatLongDate(latest.date, localeId())}`,
+                  ` · ${slotLabel(latest)}`,
                 ),
           ),
+          h('div', { className: 'diet-weight-legend' }, WEIGHT_PERIODS.map(key =>
+            h('span', { key, className: 'diet-key', 'data-period': key }, text(`weight.${key}`)))),
           h(TrendChart, {
             points: state.weights,
             range,
@@ -1351,6 +1429,17 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'diet-editor' },
+            h('div', { className: 'diet-field' },
+              h('span', { className: 'diet-label' }, text('weight.period')),
+              h('div', { className: 'diet-seg', role: 'group', 'aria-label': text('weight.period') },
+                WEIGHT_PERIODS.map(key => h('button', {
+                  key,
+                  type: 'button',
+                  disabled: busy || deleting !== null,
+                  'data-active': period === key,
+                  'aria-pressed': period === key,
+                  onClick: () => selectSlot(selectedDate, key),
+                }, text(`weight.${key}`))))),
             h(
               'label',
               { className: 'diet-date-field' },
@@ -1361,14 +1450,7 @@ window.__ModuleLoader__.load({
                 max: today,
                 value: selectedDate,
                 disabled: busy || deleting !== null,
-                onChange: (event) => {
-                  const nextDate = event.target.value
-                  if (nextDate === selectedDate) return
-                  if (dirty) drafts.current.set(selectedDate, { value, baseline, dirty: true })
-                  else drafts.current.delete(selectedDate)
-                  setSelectedDate(nextDate)
-                  setMessage(null)
-                },
+                onChange: (event) => selectSlot(event.target.value, period),
               }),
             ),
             h(
@@ -1377,15 +1459,16 @@ window.__ModuleLoader__.load({
               h(
                 'label',
                 { className: 'diet-label' },
-                text(selectedDate === today ? 'weight.todayLabel' : 'weight.pastLabel'),
+                `${text(selectedDate === today ? 'weight.todayLabel' : 'weight.pastLabel')} · ${periodLabel}`,
                 h('input', {
+                  ref: inputRef,
                   className: 'diet-input',
                   type: 'text',
                   inputMode: 'decimal',
                   autoComplete: 'off',
                   value,
                   placeholder: text('weight.placeholder'),
-                  disabled: busy || deleting !== null,
+                  disabled: readOnly || busy || deleting !== null,
                   onChange: (event) => {
                     setValue(event.target.value)
                     setDirty(true)
@@ -1405,7 +1488,7 @@ window.__ModuleLoader__.load({
                 {
                   type: 'button',
                   className: 'diet-primary',
-                  disabled: busy || deleting !== null || conflicted,
+                  disabled: readOnly || busy || deleting !== null || conflicted,
                   onClick: () => void save(),
                 },
                 busy
@@ -1417,7 +1500,7 @@ window.__ModuleLoader__.load({
               ? h(
                   'p',
                   { className: 'diet-hint' },
-                  `${formatLongDate(selectedDate, localeId())} · ${formatWeight(selectedRecord.weightKg)} kg`,
+                  `${slotLabel(selectedRecord)} · ${formatWeight(selectedRecord.weightKg)} kg`,
                 )
               : null,
             conflicted && dirty
@@ -1431,7 +1514,7 @@ window.__ModuleLoader__.load({
                       type: 'button',
                       className: 'diet-btn',
                       onClick: () => {
-                        drafts.current.delete(selectedDate)
+                        drafts.current.delete(selectedKey)
                         setBaseline(weightBase(selectedRecord))
                         setValue(selectedRecord === undefined ? '' : formatWeight(selectedRecord.weightKg))
                         setDirty(false)
@@ -1476,42 +1559,50 @@ window.__ModuleLoader__.load({
                     history.map((record) =>
                       h(
                         'li',
-                        { key: record.date, className: 'diet-history-row' },
-                        h('span', { className: 'diet-history-date' }, formatLongDate(record.date, localeId())),
+                        { key: slotKey(record), className: 'diet-history-row' },
+                        h('span', { className: 'diet-history-date' }, slotLabel(record)),
                         h('span', { className: 'diet-history-weight' }, `${formatWeight(record.weightKg)} kg`),
                         h(
                           'span',
                           { className: 'diet-history-actions' },
+                          h('button', {
+                            type: 'button',
+                            className: 'diet-linkbtn',
+                            disabled: readOnly || busy || deleting !== null,
+                            'aria-label': `${text('weight.edit')} ${slotLabel(record)}`,
+                            onClick: () => {
+                              setArmedDelete(null)
+                              selectSlot(record.date, record.period)
+                              setEditKey(slotKey(record))
+                            },
+                          }, text('weight.edit')),
                           h(
                             'button',
                             {
                               type: 'button',
-                              ref: armedDelete === record.date ? deleteTriggerRef : null,
+                              ref: armedKey === slotKey(record) ? deleteTriggerRef : null,
                               className: 'diet-linkbtn',
-                              'aria-expanded': armedDelete === record.date ? 'true' : 'false',
-                              'aria-disabled': deleting !== null ? 'true' : undefined,
-                              onClick: () => {
-                                if (deleting === null) setArmedDelete(record.date)
-                              },
+                              'aria-expanded': armedKey === slotKey(record) ? 'true' : 'false',
+                              'aria-label': `${text('weight.delete')} ${slotLabel(record)}`,
+                              disabled: readOnly || busy || deleting !== null,
+                              onClick: () => setArmedDelete(record),
                             },
                             text('weight.delete'),
                           ),
                         ),
-                        armedDelete === record.date
+                        armedKey === slotKey(record)
                           ? h(
                                 'span',
                                 { className: 'diet-confirm' },
-                                text('weight.deleteConfirm'),
+                                text('weight.deleteConfirm', { date: slotLabel(armedDelete), value: formatWeight(armedDelete.weightKg) }),
                                 h(
                                   'button',
                                   {
                                     type: 'button',
                                     className: 'diet-btn',
                                     ref: deleteConfirmRef,
-                                    'aria-disabled': deleting !== null ? 'true' : undefined,
-                                    onClick: () => {
-                                      if (deleting === null) void remove(record.date)
-                                    },
+                                    disabled: readOnly || busy || deleting !== null,
+                                    onClick: () => void remove(armedDelete),
                                   },
                                   text('weight.deleteYes'),
                                 ),
@@ -1562,7 +1653,7 @@ window.__ModuleLoader__.load({
             const data = await response.json().catch(() => null)
             if (seq !== requestSeq.current) return
             if (data !== null && data.ok === true) {
-              setState(data)
+              setState(normalizeDietState(data))
               setError(null)
             } else {
               setError(data !== null && typeof data === 'object' ? data : { code: 'io' })
@@ -1583,11 +1674,12 @@ window.__ModuleLoader__.load({
             })
             const data = await response.json().catch(() => null)
             if (data === null || data.ok !== true) throw requestError(data)
+            const next = normalizeDietState(data)
             if (seq === requestSeq.current) {
-              setState(data)
+              setState(next)
               setError(null)
             }
-            return data
+            return next
           } finally {
             pendingMutations.current -= 1
             // The Host serializes writes; reconcile overlapping requests with

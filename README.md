@@ -13,7 +13,7 @@ A private check-in calendar and weight tracker in the DeepSeek Harness sidebar.
 ## Features
 
 - **Check-in calendar** — Mark today or catch up on past days; view monthly and total counts without losing past check-ins.
-- **Weight trends** — Record or correct one weight per day in kg, with 7-, 30-, and 90-day views or your full history.
+- **Weight trends** — Log and edit morning and evening weights separately. Compare like-for-like trends over 7, 30, or 90 days, or your full history. Earlier records count as evening measurements.
 - **Local-first data** — Store your records in local JSON files with atomic writes and backups; no account or cloud sync.
 - **Fresh Green theme** — Light and dark colors follow the DSH theme.
 
