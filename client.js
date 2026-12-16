@@ -60,6 +60,34 @@ window.__ModuleLoader__.load({
         'checkin.backfillExists': '这一天已经打过卡。',
         'checkin.backfillInvalid': '请选择今天以前的有效日期。',
         'checkin.error': '操作失败，请重试。',
+        'goal.title': '体重目标',
+        'goal.intro': '从已有记录带入起点，跟踪每一次变化。',
+        'goal.create': '设置目标',
+        'goal.edit': '编辑目标',
+        'goal.new': '设置新目标',
+        'goal.save': '保存目标',
+        'goal.remove': '移除目标',
+        'goal.confirm': '仅移除目标，保留所有体重记录。',
+        'goal.start': '初始体重',
+        'goal.current': '当前体重',
+        'goal.target': '目标体重',
+        'goal.basis': '计算依据',
+        'goal.latest': '最新记录',
+        'goal.import': '带入最早记录',
+        'goal.hint': '起点可手动修改，保存后不会随补录改变。',
+        'goal.wait': '等待记录体重',
+        'goal.lost': '已减 {n} kg',
+        'goal.gained': '已增 {n} kg',
+        'goal.same': '与起点持平',
+        'goal.left': '距目标 {n} kg',
+        'goal.done': '目标已达成',
+        'goal.line': '目标',
+        'goal.toggle': '显示或隐藏目标参考线',
+        'goal.invalid': '请填写两个不同的正数，最多保留一位小数。',
+        'goal.conflict': '目标已在其他窗口变更，请取消后重新编辑。',
+        'goal.error': '未能更新目标，请重试。',
+        'goal.warning': '已有目标格式无效，请重新设置。体重记录不受影响。',
+        'goal.restart': '请完全退出并重新打开 DeepSeek Harness，以启用体重目标。',
         'weight.title': '体重趋势',
         'weight.range.7': '7 天',
         'weight.range.30': '30 天',
@@ -156,6 +184,34 @@ window.__ModuleLoader__.load({
         'checkin.backfillExists': 'Already checked in on that date.',
         'checkin.backfillInvalid': 'Choose a valid date before today.',
         'checkin.error': 'Could not save. Try again.',
+        'goal.title': 'Weight goal',
+        'goal.intro': 'Start from a saved measurement and track your progress.',
+        'goal.create': 'Set goal',
+        'goal.edit': 'Edit goal',
+        'goal.new': 'Set new goal',
+        'goal.save': 'Save goal',
+        'goal.remove': 'Remove goal',
+        'goal.confirm': 'Remove the goal and keep all weight records?',
+        'goal.start': 'Starting weight',
+        'goal.current': 'Current weight',
+        'goal.target': 'Target weight',
+        'goal.basis': 'Track by',
+        'goal.latest': 'Latest record',
+        'goal.import': 'Use earliest record',
+        'goal.hint': 'You can edit the starting weight. Adding past records won’t change it after saving.',
+        'goal.wait': 'Waiting for a measurement',
+        'goal.lost': 'Lost {n} kg',
+        'goal.gained': 'Gained {n} kg',
+        'goal.same': 'At starting weight',
+        'goal.left': '{n} kg to go',
+        'goal.done': 'Goal reached',
+        'goal.line': 'Goal',
+        'goal.toggle': 'Show or hide the target line',
+        'goal.invalid': 'Enter two different positive weights, with at most one decimal place.',
+        'goal.conflict': 'The goal changed in another window. Cancel and reopen the editor.',
+        'goal.error': 'Could not update your goal. Please try again.',
+        'goal.warning': 'Your saved goal is invalid. Set a new one. Weight records are unaffected.',
+        'goal.restart': 'Quit and reopen DeepSeek Harness to enable weight goals.',
         'weight.title': 'Weight trend',
         'weight.range.7': '7 days',
         'weight.range.30': '30 days',
@@ -235,6 +291,30 @@ window.__ModuleLoader__.load({
 .diet-card{box-sizing:border-box;padding:17px 17px 15px;border:1px solid var(--diet-border);border-radius:12px;background:var(--diet-card);min-width:0}
 .diet-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .diet-card-title{margin:0;font-size:14.5px;line-height:21px;font-weight:600}
+.diet-goal{display:grid;gap:12px;background:linear-gradient(115deg,var(--diet-card) 25%,var(--diet-tint))}
+.diet-goal-row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.diet-goal-title{display:flex;align-items:center;gap:8px;color:var(--diet-action)}
+.diet-goal-metrics{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:6px;align-items:end}
+.diet-goal-metrics>div:nth-child(2){text-align:center}
+.diet-goal-metrics>div:last-child{text-align:right}
+.diet-goal-metrics strong{display:block;font-size:18px;line-height:26px;color:var(--diet-text);font-weight:550}
+.diet-goal-metrics small{font-size:12px;font-weight:400}
+.diet-goal-metrics>div:nth-child(2) strong{font-size:24px;color:var(--diet-action)}
+.diet-goal-track{height:7px;background:var(--diet-border);border-radius:9px;margin:2px 6px}
+.diet-goal-fill{position:relative;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--diet-accent),var(--diet-action));transition:width .5s ease}
+.diet-goal-fill::after{content:'';position:absolute;right:0;top:50%;transform:translate(50%,-50%);width:10px;height:10px;border:2px solid var(--diet-card);box-shadow:0 0 0 1px var(--diet-accent);border-radius:50%;background:var(--diet-action)}
+.diet-goal-complete{color:var(--diet-action);font-weight:600;animation:diet-arrive .45s ease-out}
+@keyframes diet-arrive{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.diet-goal-fill{transition:none}.diet-goal-complete{animation:none}}
+.diet-goal-form{display:grid;gap:12px}
+.diet-goal-form .diet-seg{border:1px solid var(--diet-border)}
+.diet-goal-form .diet-field{gap:10px 16px}
+.diet-goal-form .diet-label{gap:6px}
+.diet-goal-line{stroke:var(--diet-action);stroke-width:1.5;stroke-dasharray:3 4}
+.diet-weight-legend .diet-goal-toggle{--series:var(--diet-action);border:0;background:none;font:inherit;color:var(--diet-action);cursor:pointer;padding:0}
+.diet-key.diet-goal-toggle::before{border-top-style:dotted}
+.diet-goal-toggle[aria-pressed="false"]{text-decoration:line-through;color:var(--diet-text-2);--series:var(--diet-text-2)}
+@container(max-width:420px){.diet-goal{padding:13px}.diet-goal-metrics strong{font-size:15px}.diet-goal-metrics>div:nth-child(2) strong{font-size:19px}.diet-goal-metrics small{font-size:10px}}
 .diet-sub{margin:0;font-size:12px;line-height:18px;color:var(--diet-text-2)}
 .diet-cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .diet-cal-title{margin:0;font-size:14.5px;line-height:21px;font-weight:600}
@@ -600,7 +680,7 @@ window.__ModuleLoader__.load({
      * so a weekend gap looks like a weekend gap. Missing days are simply not
      * points; no zero or false measurement is inserted.
      */
-    function buildChartLayout(points, range, today, width) {
+    function buildChartLayout(points, range, today, width, targetKg = null) {
       const height = 218
       const margin = { left: 44, right: 14, top: 28, bottom: 26 }
       const totalWidth = Math.max(260, width)
@@ -625,8 +705,8 @@ window.__ModuleLoader__.load({
       const endDay = dayNumber(endKey)
       const span = Math.max(0, endDay - startDay)
 
-      let low = Infinity
-      let high = -Infinity
+      let low = targetKg ?? Infinity
+      let high = targetKg ?? -Infinity
       for (const point of filtered) {
         if (point.weightKg < low) low = point.weightKg
         if (point.weightKg > high) high = point.weightKg
@@ -660,10 +740,11 @@ window.__ModuleLoader__.load({
         xTicks.push({ key, x, label: formatAxisDate(key, span) })
       }
 
+      const weightY = kg => margin.top + ((lastTick - kg) / (lastTick - firstTick)) * plotHeight
       const plotted = filtered.map((point) => {
         const day = dayNumber(point.date)
         const x = span === 0 ? margin.left + plotWidth / 2 : margin.left + ((day - startDay) / span) * plotWidth
-        const y = margin.top + ((lastTick - point.weightKg) / (lastTick - firstTick)) * plotHeight
+        const y = weightY(point.weightKg)
         return { ...point, x, y }
       })
 
@@ -676,6 +757,7 @@ window.__ModuleLoader__.load({
         top: margin.top,
         bottom: margin.top + plotHeight,
         points: plotted,
+        targetY: targetKg === null ? null : weightY(targetKg),
         series: WEIGHT_PERIODS.map(period => ({ period, entries: plotted.filter(entry => entry.period === period) })),
         yTicks,
         xTicks,
@@ -732,6 +814,8 @@ window.__ModuleLoader__.load({
 
       const WarningText = (warning) => {
         switch (warning?.code) {
+          case 'invalid-goal':
+            return text('goal.warning')
           case 'recovered':
             return text('data.recovered')
           case 'dropped-checkins':
@@ -1064,7 +1148,7 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function TrendChart({ points, range, today, emptyLabel }) {
+      function TrendChart({ points, range, today, emptyLabel, targetKg }) {
         const wrapRef = useRef(null)
         const [width, setWidth] = useState(0)
         const [active, setActive] = useState(null)
@@ -1084,8 +1168,8 @@ window.__ModuleLoader__.load({
         }, [])
 
         const layout = useMemo(
-          () => buildChartLayout(points, range, today, width > 0 ? width : 640),
-          [points, range, today, width],
+          () => buildChartLayout(points, range, today, width > 0 ? width : 640, targetKg),
+          [points, range, today, width, targetKg],
         )
 
         useEffect(() => {
@@ -1155,6 +1239,10 @@ window.__ModuleLoader__.load({
                 tick.label,
               ),
             ),
+            layout.targetY === null ? null : h('line', {
+              className: 'diet-goal-line', x1: layout.left, x2: layout.right,
+              y1: layout.targetY, y2: layout.targetY, 'aria-hidden': true,
+            }),
             layout.series.map(({ period, entries }) => entries.length > 1
               ? h('polyline', {
                   key: period,
@@ -1221,7 +1309,145 @@ window.__ModuleLoader__.load({
         (base?.updatedAt ?? null) === (record?.updatedAt ?? null) &&
         (base?.weightKg ?? null) === (record?.weightKg ?? null)
 
+      const basisName = basis => text(basis === 'latest' ? 'goal.latest' : `weight.${basis}`)
+
+      function GoalEditor({ initial, weights, send, close }) {
+        const [basis, setBasis] = useState(initial.basis)
+        const first = weights.find(record => basis === 'latest' || record.period === basis)
+        // A null draft follows the earliest measurement until manually changed.
+        const [start, setStart] = useState(initial.start)
+        const startValue = start ?? (first ? formatWeight(first.weightKg) : '')
+        const [target, setTarget] = useState(initial.target)
+        const [confirm, setConfirm] = useState(false)
+        const [busy, setBusy] = useState(false)
+        const [error, setError] = useState(null)
+
+        const save = async (remove) => {
+          if (busy) return
+          const startKg = parseWeightInput(startValue).value
+          const targetKg = parseWeightInput(target).value
+          if (!remove && (!startKg || !targetKg || startKg === targetKg)) {
+            setError('goal.invalid')
+            return
+          }
+          setBusy(true)
+          setError(null)
+          try {
+            await send('setWeightGoal', {
+              expectedGoal: initial.expected,
+              weightGoal: remove ? null : { startKg, targetKg, basis },
+            })
+            close()
+          } catch (failure) {
+            setError(failure.code === 'conflict' ? 'goal.conflict' : 'goal.error')
+            setBusy(false)
+          }
+        }
+
+        const field = (label, value, change, focus) => h('label', { className: 'diet-label' },
+          text(label), h('input', {
+            className: 'diet-input', inputMode: 'decimal', autoComplete: 'off', autoFocus: focus,
+            value, disabled: busy, placeholder: '0.0',
+            onChange: event => { change(event.target.value); setError(null) },
+          }), text('weight.unit'))
+
+        return h('form', {
+          className: 'diet-goal-form',
+          onSubmit: event => { event.preventDefault(); if (!confirm) void save(false) },
+          onKeyDown: event => {
+            if (!busy && event.key === 'Escape') {
+              event.preventDefault()
+              confirm ? setConfirm(false) : close()
+            }
+          },
+        },
+        confirm ? h('div', { className: 'diet-field' },
+          h('span', { className: 'diet-sub' }, text('goal.confirm')),
+          h('button', { type: 'button', className: 'diet-btn', disabled: busy, autoFocus: true,
+            onClick: () => setConfirm(false) }, text('checkin.cancel')),
+          h('button', { type: 'button', className: 'diet-linkbtn', disabled: busy,
+            onClick: () => void save(true) }, text('goal.remove')),
+        ) : h(React.Fragment, null,
+          h('div', { className: 'diet-field' },
+            h('span', { className: 'diet-label' }, text('goal.basis')),
+            h('div', { className: 'diet-seg', role: 'group', 'aria-label': text('goal.basis') },
+              [...WEIGHT_PERIODS, 'latest'].map(key => h('button', {
+                type: 'button', key, 'data-active': key === basis, 'aria-pressed': key === basis, disabled: busy,
+                onClick: () => { setBasis(key); setError(null) },
+              }, basisName(key))))),
+          h('div', { className: 'diet-field' },
+            field('goal.start', startValue, setStart, !startValue),
+            field('goal.target', target, setTarget, !!startValue),
+            first ? h('button', { type: 'button', className: 'diet-linkbtn', disabled: busy,
+              onClick: () => { setStart(null); setError(null) } },
+            `${text('goal.import')} · ${slotLabel(first)} · ${formatWeight(first.weightKg)} kg`) : null),
+          h('p', { className: 'diet-hint' }, text('goal.hint')),
+          h('div', { className: 'diet-goal-row' },
+            initial.expected && !initial.fresh ? h('button', { type: 'button', className: 'diet-linkbtn', disabled: busy,
+              onClick: () => { setConfirm(true); setError(null) } }, text('goal.remove')) : h('span'),
+            h('div', { className: 'diet-field' },
+              h('button', { type: 'button', className: 'diet-btn', disabled: busy, onClick: close }, text('checkin.cancel')),
+              h('button', { type: 'submit', className: 'diet-primary', disabled: busy }, text(busy ? 'weight.saving' : 'goal.save'))))),
+        error ? h('div', { role: 'alert', className: 'diet-error' }, text(error)) : null)
+      }
+
+      function GoalProgress({ goal, progress }) {
+        const { current, percent, remainingKg, reached, changeKg } = progress
+        const metric = (key, kg) => h('div', { className: 'diet-sub' }, text(key),
+          h('strong', null, kg == null ? '—' : formatWeight(kg), kg == null ? null : h('small', null, ' kg')))
+        const change = !changeKg ? text('goal.same') : text(changeKg < 0 ? 'goal.lost' : 'goal.gained', {
+          n: formatWeight(Math.abs(changeKg)),
+        })
+        return h(React.Fragment, null,
+          h('div', { className: 'diet-goal-metrics' },
+            metric('goal.start', goal.startKg), metric('goal.current', current?.weightKg), metric('goal.target', goal.targetKg)),
+          current ? h('div', {
+            className: 'diet-goal-track', role: 'progressbar', 'aria-label': text('goal.title'),
+            'aria-valuenow': percent, 'aria-valuemin': 0, 'aria-valuemax': 100,
+          }, h('div', { className: 'diet-goal-fill', style: { width: `${percent}%` } })) : null,
+          h('div', { className: 'diet-goal-row diet-sub', role: 'status' },
+            h('span', null, `${text('goal.basis')} · ${basisName(goal.basis)}`,
+              current ? ` · ${goal.basis === 'latest' ? slotLabel(current) : formatLongDate(current.date, localeId())}` : null),
+            current ? h('span', { className: reached ? 'diet-goal-complete' : '' },
+              `${change} · ${reached ? text('goal.done') : text('goal.left', { n: formatWeight(remainingKg) })} · `,
+              h('strong', null, `${percent}%`)) : text('goal.wait')))
+      }
+
+      function GoalCard({ state, send }) {
+        const goal = state.settings.weightGoal ?? null
+        const progress = state.goalProgress
+        const [editor, setEditor] = useState(null)
+        const trigger = useRef(null)
+        const open = (fresh) => {
+          const basis = goal?.basis ?? (state.weights.some(r => r.period === 'morning') || !state.weights.length ? 'morning' : 'evening')
+          const startKg = fresh ? progress.current.weightKg : goal?.startKg
+          setEditor({ expected: goal, fresh, basis, start: startKg == null ? null : formatWeight(startKg),
+            target: !fresh && goal ? formatWeight(goal.targetKg) : '' })
+        }
+        const close = () => {
+          setEditor(null)
+          requestAnimationFrame(() => trigger.current?.focus())
+        }
+        return h('section', { className: 'diet-card diet-goal', 'aria-label': text('goal.title') },
+          h('div', { className: 'diet-goal-row' },
+            h('div', { className: 'diet-field' },
+              h('h2', { className: 'diet-card-title diet-goal-title' },
+                h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+                  strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                  h('path', { d: 'M5 21V4c6-5 9 4 15 0v10c-6 4-9-5-15 0' })), text('goal.title')),
+              progress === undefined ? h('span', { className: 'diet-sub' }, text('goal.restart')) :
+                !goal && !editor ? h('span', { className: 'diet-sub' }, text('goal.intro')) : null),
+            progress !== undefined && !editor ? h('div', { className: 'diet-field' },
+              h('button', { type: 'button', ref: trigger, className: goal ? 'diet-linkbtn' : 'diet-btn',
+                onClick: () => open(false) }, text(goal ? 'goal.edit' : 'goal.create')),
+              progress?.reached ? h('button', { type: 'button', className: 'diet-btn', onClick: () => open(true) }, text('goal.new')) : null) : null),
+          editor ? h(GoalEditor, { initial: editor, weights: state.weights, send, close }) :
+            goal && progress ? h(GoalProgress, { goal, progress }) : null)
+      }
+
       function WeightCard({ state, send }) {
+        const [showGoal, setShowGoal] = useState(true)
+        const targetKg = state.settings.weightGoal?.targetKg ?? null
         const readOnly = state.supportsWeightPeriods !== true
         const [range, setRange] = useState('30')
         const [selectedDate, setSelectedDate] = useState(state.today)
@@ -1417,9 +1643,19 @@ window.__ModuleLoader__.load({
                   ` · ${slotLabel(latest)}`,
                 ),
           ),
-          h('div', { className: 'diet-weight-legend' }, WEIGHT_PERIODS.map(key =>
-            h('span', { key, className: 'diet-key', 'data-period': key }, text(`weight.${key}`)))),
+          h('div', { className: 'diet-weight-legend' },
+            WEIGHT_PERIODS.map(key => h('span', { key, className: 'diet-key', 'data-period': key }, text(`weight.${key}`))),
+            targetKg === null ? null : h('button', {
+              type: 'button', className: 'diet-key diet-goal-toggle', 'aria-pressed': showGoal,
+              title: text('goal.toggle'), onClick: () => setShowGoal(value => !value),
+            }, `${text('goal.line')} ${formatWeight(targetKg)} kg`,
+            h('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+              strokeWidth: 1.7, strokeLinecap: 'round', 'aria-hidden': true },
+              h('path', { d: 'M2 12Q12 -2 22 12Q12 26 2 12Z' }),
+              h('circle', { cx: 12, cy: 12, r: 3 }),
+              showGoal ? null : h('path', { d: 'M3 3L21 21' })))),
           h(TrendChart, {
+            targetKg: showGoal ? targetKg : null,
             points: state.weights,
             range,
             today,
@@ -1857,6 +2093,7 @@ window.__ModuleLoader__.load({
             { className: 'diet-shell' },
             header,
             ...notices,
+            state !== null ? h(GoalCard, { key: 'weight-goal', state, send }) : null,
             body,
             h(
               'footer',

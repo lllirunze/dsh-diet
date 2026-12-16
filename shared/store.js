@@ -45,6 +45,41 @@ export function isValidWeightValue(value) {
   return Math.abs(value * 10 - Math.round(value * 10)) < 1e-9
 }
 
+/** @typedef {{ startKg: number, targetKg: number, basis: 'morning' | 'evening' | 'latest' }} WeightGoal */
+
+/** Only these three fields can be written by the client or sent back to it. */
+export function parseWeightGoal(raw) {
+  if (!isPlainObject(raw)) return undefined
+  const { startKg, targetKg, basis } = raw
+  if (!isValidWeightValue(startKg) || !isValidWeightValue(targetKg) ||
+      !Number.isSafeInteger(startKg * 10) || !Number.isSafeInteger(targetKg * 10) || startKg === targetKg ||
+      (!isWeightPeriod(basis) && basis !== 'latest')) return undefined
+  return { startKg, targetKg, basis }
+}
+
+/** Derive progress from the ordered history, not the chart's selected range. */
+export function goalProgress(goal, records) {
+  if (!goal) return null
+  const current = records.findLast(record => goal.basis === 'latest' || record.period === goal.basis)
+  if (!current) return { current: null, percent: null, reached: false, remainingKg: null, changeKg: null }
+
+  // Work in tenths so equal weights and rounding boundaries are exact.
+  const start = Math.round(goal.startKg * 10)
+  const target = Math.round(goal.targetKg * 10)
+  const now = Math.round(current.weightKg * 10)
+  const direction = Math.sign(target - start)
+  const remaining = Math.max(0, direction * (target - now))
+  const reached = remaining === 0
+  const percent = Math.round((now - start) * 1000 / (target - start)) / 10
+  return {
+    current,
+    percent: reached ? 100 : Math.max(0, Math.min(99.9, percent)),
+    reached,
+    remainingKg: remaining / 10,
+    changeKg: (now - start) / 10,
+  }
+}
+
 /** @param {unknown} version @param {string} kind */
 function assertSchemaVersion(version, kind) {
   if (version === SCHEMA_VERSION) return
@@ -56,7 +91,7 @@ function assertSchemaVersion(version, kind) {
 
 /**
  * @param {unknown} raw
- * @returns {{ value: { schemaVersion: 1, planName: string }, warnings: StoreWarning[] }}
+ * @returns {{ value: { schemaVersion: 1, planName: string, weightGoal?: WeightGoal }, warnings: StoreWarning[], migrated: boolean }}
  */
 export function parseSettings(raw) {
   if (!isPlainObject(raw)) throw new DataIssue('invalid', 'settings')
@@ -68,7 +103,17 @@ export function parseSettings(raw) {
   } else {
     warnings.push({ code: 'missing-plan-name' })
   }
-  return { value: { schemaVersion: SCHEMA_VERSION, planName }, warnings, migrated: false }
+  // Keep unrelated local settings for subsequent writes; stateOf allowlists public fields.
+  const value = { ...raw, planName }
+  if (raw.weightGoal !== undefined) {
+    const goal = parseWeightGoal(raw.weightGoal)
+    if (goal) value.weightGoal = goal
+    else {
+      delete value.weightGoal
+      warnings.push({ code: 'invalid-goal' })
+    }
+  }
+  return { value, warnings, migrated: false }
 }
 
 /**

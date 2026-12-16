@@ -25,10 +25,12 @@ import {
   SCHEMA_VERSION,
   addCheckin,
   deleteWeight,
+  goalProgress,
   isWeightPeriod,
   isValidWeightValue,
   parseCheckins,
   parseSettings,
+  parseWeightGoal,
   parseWeights,
   removeCheckin,
   upsertWeight,
@@ -82,7 +84,7 @@ const DATA_DIR = path.join(dataRoot(), 'data')
 /** A data file that cannot be served or written without risking user data. */
 class WriteConflict extends Error {
   constructor() {
-    super('a newer weight record exists for this date')
+    super('the record changed since it was loaded')
     this.name = 'WriteConflict'
   }
 }
@@ -269,6 +271,24 @@ export class DietStore {
     })
   }
 
+  /** Compare and replace the goal inside the same queue as weight writes. */
+  setWeightGoal(goal, expectedGoal) {
+    return this.enqueue(async () => {
+      const { values, warnings } = await this.readUnlocked()
+      const current = values.settings.weightGoal ?? null
+      if (!sameGoal(current, expectedGoal)) throw new WriteConflict()
+      const changed = !sameGoal(current, goal)
+      if (changed) {
+        const settings = { ...values.settings }
+        if (goal === null) delete settings.weightGoal
+        else settings.weightGoal = goal
+        await this.write('settings', settings)
+        values.settings = settings
+      }
+      return { values, warnings, changed }
+    })
+  }
+
   /**
    * Read, derive, then write exactly one store. The UI only receives a new
    * state after the write succeeded.
@@ -292,6 +312,10 @@ export class DietStore {
 const store = new DietStore(DATA_DIR)
 
 /* ---------------------------------------------------------------- helpers */
+
+function sameGoal(a, b) {
+  return a?.startKg === b?.startKg && a?.targetKg === b?.targetKg && a?.basis === b?.basis
+}
 
 /** @param {unknown} value @param {number} [status] */
 function reply(value, status = 200) {
@@ -333,12 +357,14 @@ function stateOf(loaded, action, changed) {
     seen.add(key)
     warnings.push(warning)
   }
+  const { schemaVersion, planName, weightGoal } = loaded.values.settings
   return {
     ok: true,
     action,
     changed,
     today: todayKey(),
-    settings: loaded.values.settings,
+    settings: { schemaVersion, planName, weightGoal },
+    goalProgress: goalProgress(weightGoal, loaded.values.weights.records),
     checkins: loaded.values.checkins.records,
     supportsWeightPeriods: true,
     weights: loaded.values.weights.records,
@@ -360,6 +386,14 @@ async function handle(dietStore, request) {
 
   const payload = await readPayload(request)
   const action = typeof payload?.action === 'string' ? payload.action : ''
+
+  if (action === 'setWeightGoal') {
+    const goal = payload.weightGoal === null ? null : parseWeightGoal(payload.weightGoal)
+    const expected = payload.expectedGoal === null ? null : parseWeightGoal(payload.expectedGoal)
+    if (goal === undefined || expected === undefined) return reply({ ok: false, code: 'invalid-goal' }, 400)
+    const loaded = await dietStore.setWeightGoal(goal, expected)
+    return reply(stateOf(loaded, action, loaded.changed))
+  }
 
   if (action === 'checkin') {
     const loaded = await dietStore.mutate('checkins', (records) => addCheckin(records, todayKey()))

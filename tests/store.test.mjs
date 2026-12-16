@@ -9,6 +9,7 @@ import {
   DataIssue,
   addCheckin,
   deleteWeight,
+  goalProgress,
   isValidWeightValue,
   parseCheckins,
   parseSettings,
@@ -66,6 +67,34 @@ test('settings default the plan name and refuse a newer schema', () => {
     () => parseSettings([]),
     (error) => error instanceof DataIssue && error.code === 'invalid',
   )
+})
+
+test('goals measure signed change, clamp progress and distinguish missing data from zero', () => {
+  const loss = { startKg: 80, targetKg: 70, basis: 'morning' }
+  const gain = { startKg: 70, targetKg: 73, basis: 'latest' }
+  const morning = { period: 'morning', weightKg: 76.2 }
+  const evening = { period: 'evening', weightKg: 71 }
+  assert.equal(goalProgress(undefined, [morning]), null)
+  assert.deepEqual(goalProgress(loss, [evening]), {
+    current: null, percent: null, reached: false, remainingKg: null, changeKg: null,
+  })
+  assert.deepEqual(goalProgress(loss, [morning, evening]), {
+    current: morning, percent: 38, reached: false, remainingKg: 6.2, changeKg: -3.8,
+  })
+  assert.deepEqual(goalProgress(gain, [morning, evening]), {
+    current: evening, percent: 33.3, reached: false, remainingKg: 2, changeKg: 1,
+  })
+  for (const [goal, weightKg, percent, remainingKg, reached] of [
+    [loss, 81.2, 0, 11.2, false], [loss, 80, 0, 10, false], [loss, 70, 100, 0, true],
+    [loss, 69.9, 100, 0, true], [gain, 69, 0, 4, false], [gain, 73.1, 100, 0, true],
+    [{ ...loss, startKg: 300 }, 70.1, 99.9, 0.1, false],
+  ]) {
+    const progress = goalProgress(goal, [{ period: 'morning', weightKg }])
+    assert.deepEqual([progress.percent, progress.remainingKg, progress.reached], [percent, remainingKg, reached])
+  }
+  const invalid = parseSettings({ schemaVersion: 1, planName: 'test', weightGoal: { ...loss, basis: 'night' } })
+  assert.equal(invalid.value.weightGoal, undefined)
+  assert.deepEqual(invalid.warnings, [{ code: 'invalid-goal' }])
 })
 
 /* -------------------------------------------------------------- checkins */
@@ -337,6 +366,71 @@ test('concurrent historical entries persist across a fresh store instance', asyn
     assert.equal(reopened.values.weights.records[0].date, date)
     assert.equal(reopened.values.weights.records[0].weightKg, 81.2)
     assert.match(reopened.values.weights.records[0].createdAt, /^\d{4}-\d{2}-\d{2}T.*Z$/)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('weight goals preserve legacy data, reject stale edits and follow weight changes', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsh-diet-goal-'))
+  try {
+    const settingsPath = path.join(directory, 'settings.json')
+    const weightsPath = path.join(directory, 'weights.json')
+    const local = { schemaVersion: 1, planName: 'My plan', privateField: { key: 'local' } }
+    const date = '2020-05-01'
+    const stamp = '2020-05-01T01:00:00Z'
+    const row = { date, weightKg: 75.5, createdAt: stamp, updatedAt: stamp }
+    const weights = JSON.stringify({ schemaVersion: 1, records: [row] })
+    await writeFile(settingsPath, JSON.stringify(local))
+    await writeFile(weightsPath, weights)
+    const handle = createFetchHandler(new DietStore(directory))
+    const call = (payload) => handle(new Request('http://diet.local/api/diet', {
+      method: payload ? 'POST' : 'GET', body: JSON.stringify(payload),
+    }))
+    const set = (weightGoal, expectedGoal) => call({ action: 'setWeightGoal', weightGoal, expectedGoal })
+    const loss = { startKg: 80, targetKg: 70, basis: 'evening' }
+    const morning = { ...loss, basis: 'morning' }
+    const initial = await (await call()).json()
+    assert.deepEqual(initial.settings, { schemaVersion: 1, planName: 'My plan' })
+    assert.equal(initial.goalProgress, null)
+    for (const bad of [undefined, [], {}, false, { ...loss, basis: 'noon' }, { ...loss, startKg: 0 },
+      { ...loss, targetKg: 80 }, { ...loss, startKg: '80' }, { ...loss, targetKg: 71.22 }]) {
+      const response = await set(bad, null)
+      assert.equal(response.status, 400)
+      assert.equal((await response.json()).code, 'invalid-goal')
+      assert.equal((await set(loss, bad)).status, 400)
+    }
+    const [first, second] = await Promise.all([set(loss, null), set(loss, null)])
+    assert.deepEqual([first.status, second.status].sort(), [200, 409])
+    const created = await (first.ok ? first : second).json()
+    assert.deepEqual(created.settings, { schemaVersion: 1, planName: 'My plan', weightGoal: loss })
+    assert.deepEqual(created.goalProgress.current, { ...row, period: 'evening' })
+    assert.equal(created.goalProgress.percent, 45)
+    assert.deepEqual(JSON.parse(await readFile(settingsPath, 'utf8')), { ...local, weightGoal: loss })
+    assert.equal(await readFile(`${settingsPath}.bak`, 'utf8'), JSON.stringify(local))
+    assert.equal(await readFile(weightsPath, 'utf8'), weights)
+    assert.deepEqual((await new DietStore(directory).snapshot()).values.settings.weightGoal, loss)
+    assert.equal((await (await set(loss, loss)).json()).changed, false)
+    const changed = await (await set(morning, loss)).json()
+    assert.equal(changed.goalProgress.percent, null)
+    const stale = await set(null, loss)
+    assert.equal(stale.status, 409)
+    assert.equal((await stale.json()).code, 'conflict')
+    const save = { action: 'saveWeight', period: 'morning', date, weightKg: 69.9 }
+    assert.equal((await (await call(save)).json()).goalProgress.reached, true)
+    assert.equal((await (await call({ ...save, weightKg: 74 })).json()).goalProgress.percent, 60)
+    const deleted = await (await call({ action: 'deleteWeight', date, period: 'morning' })).json()
+    assert.equal(deleted.goalProgress.current, null)
+    assert.deepEqual(deleted.settings.weightGoal, morning)
+    const removed = await (await set(null, morning)).json()
+    assert.equal(removed.goalProgress, null)
+    assert.deepEqual(removed.weights, initial.weights)
+    assert.deepEqual(JSON.parse(await readFile(settingsPath, 'utf8')), local)
+    assert.deepEqual(JSON.parse(await readFile(`${settingsPath}.bak`, 'utf8')).weightGoal, morning)
+    const newer = JSON.stringify({ ...local, schemaVersion: 2 })
+    await writeFile(settingsPath, newer)
+    assert.equal((await (await set(loss, null)).json()).code, 'unsupported')
+    assert.equal(await readFile(settingsPath, 'utf8'), newer)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
